@@ -1511,11 +1511,22 @@ class AssignmentController extends Controller
         ])
             ->whereHas(
                 'schedules',
-                function ($query) use ($schedule) {
-                    $query->where(
-                        'schedules.id',
-                        $schedule->id
-                    );
+                function ($query) use ($schedule, $user) {
+                    /**
+                     * Halaman Daftar Tugas mengelompokkan beberapa slot
+                     * jadwal menjadi satu kartu berdasarkan kelas + mapel.
+                     * Karena itu, halaman Kelola Tugas juga harus mengambil
+                     * seluruh tugas pada kelas dan mapel tersebut, bukan
+                     * hanya tugas yang terhubung ke satu slot jadwal yang
+                     * kebetulan dipakai saat tombol diklik.
+                     *
+                     * Batas teacher_id tetap dipertahankan agar tugas dari
+                     * jadwal guru lain tidak ikut terbaca.
+                     */
+                    $query
+                        ->where('schedules.classroom_id', $schedule->classroom_id)
+                        ->where('schedules.subject_id', $schedule->subject_id)
+                        ->where('schedules.teacher_id', $user->id);
                 }
             )
 
