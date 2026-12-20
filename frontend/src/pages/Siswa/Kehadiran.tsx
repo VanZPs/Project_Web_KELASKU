@@ -58,6 +58,7 @@ export default function KehadiranSiswa() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'mapel' | 'harian'>('mapel');
+  const [statsSubject, setStatsSubject] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | Status>('all');
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [limit, setLimit] = useState(30);
@@ -100,12 +101,15 @@ export default function KehadiranSiswa() {
   const className = data?.student?.classroom || '';
 
   const counts = useMemo(() => {
-    const source = mode === 'mapel' ? data?.history || [] : data?.daily_history || [];
+    const source = mode === 'mapel'
+      ? (data?.history || []).filter((row) => row.subject === statsSubject)
+      : data?.daily_history || [];
+
     return STATUS.reduce((result, item) => {
       result[item.key] = source.filter((row) => row.status === item.key).length;
       return result;
     }, {} as Record<Status, number>);
-  }, [data, mode]);
+  }, [data, mode, statsSubject]);
 
   const total = STATUS.reduce((sum, item) => sum + counts[item.key], 0);
   const present = counts.hadir;
@@ -115,6 +119,14 @@ export default function KehadiranSiswa() {
     const names = Array.from(new Set((data?.history || []).map((row) => row.subject)));
     return names.sort((a, b) => a.localeCompare(b, 'id'));
   }, [data]);
+
+  useEffect(() => {
+    if (mode !== 'mapel' || subjects.length === 0) return;
+
+    if (!subjects.includes(statsSubject)) {
+      setStatsSubject(subjects[0]);
+    }
+  }, [mode, subjects, statsSubject]);
 
   const filteredHistory = useMemo(() => (data?.history || []).filter((row) =>
     (statusFilter === 'all' || row.status === statusFilter)
@@ -311,15 +323,44 @@ export default function KehadiranSiswa() {
         </section>
       )}
 
-      <div className={`${CARD} mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4`}>
-        <div className="min-w-0">
-          <h2 className="font-['Fraunces',serif] text-[19px] font-semibold text-[#141C30]">Statistik kehadiran</h2>
-          <p className="mt-1 text-[12.5px] text-[#6B7080]">{mode === 'mapel' ? 'Jumlah presensi di setiap pelajaran.' : 'Jumlah hari sekolah menurut presensi harian.'}</p>
+      <div className={`${CARD} mb-4 flex flex-col gap-3 p-4 sm:px-5 sm:py-4`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="font-['Fraunces',serif] text-[19px] font-semibold text-[#141C30]">Statistik kehadiran</h2>
+            <p className="mt-1 text-[12.5px] text-[#6B7080]">
+              {mode === 'mapel'
+                ? (statsSubject ? `Statistik presensi mata pelajaran ${statsSubject}.` : 'Belum ada riwayat presensi mata pelajaran.')
+                : 'Jumlah hari sekolah menurut presensi harian.'}
+            </p>
+          </div>
+          <div className="inline-flex self-start rounded-[11px] bg-[#EFEADB] p-[3px] sm:self-auto" role="tablist" aria-label="Basis statistik">
+            <button type="button" role="tab" aria-selected={mode === 'mapel'} onClick={() => { setMode('mapel'); if (subjects.length > 0) setStatsSubject(subjects[0]); }} className={`rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition ${mode === 'mapel' ? 'bg-[#1E2A47] text-white shadow-sm' : 'text-[#6B7080] hover:text-[#1E2A47]'}`}>Per mata pelajaran</button>
+            <button type="button" role="tab" aria-selected={mode === 'harian'} onClick={() => setMode('harian')} className={`rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition ${mode === 'harian' ? 'bg-[#1E2A47] text-white shadow-sm' : 'text-[#6B7080] hover:text-[#1E2A47]'}`}>Harian</button>
+          </div>
         </div>
-        <div className="inline-flex self-start rounded-[11px] bg-[#EFEADB] p-[3px] sm:self-auto" role="tablist" aria-label="Basis statistik">
-          <button type="button" role="tab" aria-selected={mode === 'mapel'} onClick={() => setMode('mapel')} className={`rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition ${mode === 'mapel' ? 'bg-[#1E2A47] text-white shadow-sm' : 'text-[#6B7080] hover:text-[#1E2A47]'}`}>Per mata pelajaran</button>
-          <button type="button" role="tab" aria-selected={mode === 'harian'} onClick={() => setMode('harian')} className={`rounded-lg px-3.5 py-2 text-[12.5px] font-bold transition ${mode === 'harian' ? 'bg-[#1E2A47] text-white shadow-sm' : 'text-[#6B7080] hover:text-[#1E2A47]'}`}>Harian</button>
-        </div>
+
+        {mode === 'mapel' && (
+          <div className="border-t border-[#F0EADA] pt-3">
+            <div className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#8A8F9D]">Pilih mata pelajaran</div>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter statistik mata pelajaran">
+              {subjects.map((subject) => (
+                <button
+                  key={subject}
+                  type="button"
+                  aria-pressed={statsSubject === subject}
+                  onClick={() => setStatsSubject(subject)}
+                  className={`rounded-full border px-3.5 py-2 text-[11.5px] font-bold transition ${
+                    statsSubject === subject
+                      ? 'border-[#1E2A47] bg-[#1E2A47] text-white shadow-sm'
+                      : 'border-[#E3DACB] bg-[#FFFDF8] text-[#6B7080] hover:border-[#B98A3E] hover:text-[#1E2A47]'
+                  }`}
+                >
+                  {subject}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <section className="mb-5 grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
@@ -354,7 +395,9 @@ export default function KehadiranSiswa() {
           <div className="flex items-start gap-2.5 rounded-[11px] border border-[#E3DACB] bg-[#FBF8EF] px-3.5 py-3 text-[11.5px] leading-[1.6] text-[#6B7080]">
             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E7D3A8] text-[#7A5A20]"><Info size={12} /></span>
             {mode === 'mapel'
-              ? 'Statistik dihitung per pertemuan. Setiap mata pelajaran yang memiliki catatan presensi dihitung satu kali.'
+              ? (statsSubject
+                ? `Statistik hanya menghitung catatan presensi pada mata pelajaran ${statsSubject}.`
+                : 'Belum ada riwayat presensi mata pelajaran untuk ditampilkan.')
               : 'Statistik harian menggunakan presensi utama sekolah. Status harian mengikuti pencatatan presensi awal dan aturan sinkronisasi kehadiran KELASKU.'}
           </div>
         </div>
